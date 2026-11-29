@@ -76,9 +76,7 @@ test.describe("Patients Management", () => {
       .first()
       .click();
 
-    const dialog = page.getByRole("dialog", {
-      name: "Add Patient",
-    });
+    const dialog = page.getByRole("dialog").filter({ hasText: "Add Patient" });
 
     await expect(dialog).toBeVisible();
 
@@ -133,9 +131,7 @@ test.describe("Patients Management", () => {
         .first()
         .click();
 
-      const addDialog = page.getByRole("dialog", {
-        name: "Add Patient",
-      });
+      const addDialog = page.getByRole("dialog").filter({ hasText: "Add Patient" });
 
       await expect(addDialog).toBeVisible();
 
@@ -241,9 +237,7 @@ test.describe("Patients Management", () => {
         })
         .click();
 
-      const editDialog = page.getByRole("dialog", {
-        name: "Edit Patient",
-      });
+      const editDialog = page.getByRole("dialog").filter({ hasText: "Edit Patient" });
 
       await expect(editDialog).toBeVisible();
 

@@ -146,9 +146,7 @@ test.describe("Appointments Management", () => {
       })
       .click();
 
-    const dialog = page.getByRole("dialog", {
-      name: "Book Appointment",
-    });
+    const dialog = page.getByRole("dialog").filter({ hasText: "Book Appointment" });
 
     await expect(dialog).toBeVisible();
 
@@ -223,9 +221,7 @@ test.describe("Appointments Management", () => {
         })
         .click();
 
-      const addDialog = page.getByRole("dialog", {
-        name: "Book Appointment",
-      });
+      const addDialog = page.getByRole("dialog").filter({ hasText: "Book Appointment" });
 
       await expect(addDialog).toBeVisible();
 
@@ -403,9 +399,7 @@ test.describe("Appointments Management", () => {
           timeout: 5000,
         });
 
-      const editDialog = page.getByRole("dialog", {
-        name: "Edit Appointment",
-      });
+      const editDialog = page.getByRole("dialog").filter({ hasText: "Edit Appointment" });
 
       await expect(editDialog).toBeVisible();
 

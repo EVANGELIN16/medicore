@@ -1,4 +1,4 @@
-
+﻿
 name: MediCore CI Pipeline
 
 on:
@@ -221,7 +221,7 @@ jobs:
 
       - name: Upload failure logs
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: medicore-failure-logs
           path: |
@@ -230,3 +230,4 @@ jobs:
             apps/web/test-results/
           retention-days: 7
           if-no-files-found: ignore
+
