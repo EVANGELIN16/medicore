@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medicore-api
+  namespace: medicore
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: medicore-api
+
+  template:
+    metadata:
+      labels:
+        app: medicore-api
+
+    spec:
+      containers:
+        - name: api
+          image: medicore-api:1.0
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 5000
+
+          envFrom:
+            - configMapRef:
+                name: medicore-config
+
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: medicore-secret
+                  key: DATABASE_URL
+
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medicore-secret
+                  key: SESSION_SECRET
+
+          startupProbe:
+            httpGet:
+              path: /
+              port: 5000
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /api/database/health
+              port: 5000
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            periodSeconds: 15
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: medicore
+spec:
+  type: ClusterIP
+
+  selector:
+    app: medicore-api
+
+  ports:
+    - port: 5000
+      targetPort: 5000

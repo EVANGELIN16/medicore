@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medicore-web
+  namespace: medicore
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: medicore-web
+
+  template:
+    metadata:
+      labels:
+        app: medicore-web
+
+    spec:
+      containers:
+        - name: web
+          image: medicore-web:1.0
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 15
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: medicore
+spec:
+  type: ClusterIP
+
+  selector:
+    app: medicore-web
+
+  ports:
+    - port: 80
+      targetPort: 80
