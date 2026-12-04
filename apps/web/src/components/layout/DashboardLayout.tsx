@@ -12,6 +12,7 @@ import {
   Dropdown,
   Tag,
   message,
+  theme,
 } from "antd";
 
 import {
@@ -36,6 +37,7 @@ const { useBreakpoint } = Grid;
 type DashboardLayoutProps = {
   children: ReactNode;
 };
+
 
 const menuItems = [
   {
@@ -73,6 +75,7 @@ const menuItems = [
 export default function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
+  const { token } = theme.useToken();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -157,7 +160,7 @@ export default function DashboardLayout({
         <Header
           className="flex items-center justify-between gap-2 shadow-sm"
           style={{
-            background: "#ffffff",
+           background: token.colorBgContainer,
             height: 64,
             paddingInline: 20,
           }}
@@ -241,7 +244,7 @@ export default function DashboardLayout({
         <Content
           className="min-w-0 p-4 md:p-6"
           style={{
-            background: "#f5f7fb",
+          background: token.colorBgLayout,
             flex: 1,
           }}
         >

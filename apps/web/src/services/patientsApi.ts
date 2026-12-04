@@ -1,4 +1,3 @@
-
 export type PatientStatus = "Active" | "Inactive";
 
 export type Patient = {
@@ -7,6 +6,7 @@ export type Patient = {
   age: number;
   gender: string;
   phone: string;
+  email: string | null;
   status: PatientStatus;
   createdAt: string;
   updatedAt: string;
@@ -15,7 +15,7 @@ export type Patient = {
 export type PatientInput = Pick<
   Patient,
   "name" | "age" | "gender" | "phone" | "status"
->;
+> & { email?: string | null };
 
 const API_URL =
   import.meta.env.VITE_API_URL ?? "http://localhost:5000";
@@ -37,7 +37,8 @@ async function request<T>(
     let errorMessage = `Request failed (${response.status})`;
 
     try {
-      const data: { message?: string } = await response.json();
+      const data: { message?: string } =
+        await response.json();
 
       if (typeof data.message === "string") {
         errorMessage = data.message;
@@ -57,7 +58,8 @@ async function request<T>(
 }
 
 export const patientsApi = {
-  getAll: () => request<Patient[]>("/api/patients"),
+  getAll: () =>
+    request<Patient[]>("/api/patients"),
 
   create: (data: PatientInput) =>
     request<Patient>("/api/patients", {

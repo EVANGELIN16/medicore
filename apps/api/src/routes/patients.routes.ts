@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import { pool } from "../db/pool.js";
 
@@ -11,6 +10,7 @@ type PatientInput = {
   age: number;
   gender: string;
   phone: string;
+  email?: string | null;
   status: PatientStatus;
 };
 
@@ -23,6 +23,7 @@ const patientColumns = `
   age,
   gender,
   phone,
+  email,
   status,
   created_at AS "createdAt",
   updated_at AS "updatedAt"
@@ -48,6 +49,13 @@ function isPatientInput(value: unknown): value is PatientInput {
     data.age <= 130 &&
     validText("gender", 30) &&
     validText("phone", 30) &&
+    (data.email == null ||
+      (typeof data.email === "string" &&
+        data.email.length <= 255 &&
+        (!data.email.trim() ||
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+            data.email.trim()
+          )))) &&
     (data.status === "Active" ||
       data.status === "Inactive")
   );
@@ -137,14 +145,14 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  const { name, age, gender, phone, status } =
+  const { name, age, gender, phone, status, email } =
     req.body as PatientInput;
 
   try {
     const result = await pool.query(
       `INSERT INTO patients
-        (name, age, gender, phone, status)
-       VALUES ($1, $2, $3, $4, $5)
+        (name, age, gender, phone, status, email)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING ${patientColumns}`,
       [
         name.trim(),
@@ -152,6 +160,7 @@ router.post("/", async (req, res) => {
         gender.trim(),
         phone.trim(),
         status,
+        email?.trim() || null,
       ]
     );
 
@@ -179,7 +188,7 @@ router.put("/:id", async (req, res) => {
     return;
   }
 
-  const { name, age, gender, phone, status } =
+  const { name, age, gender, phone, status, email } =
     req.body as PatientInput;
 
   try {
@@ -190,8 +199,12 @@ router.put("/:id", async (req, res) => {
            gender = $3,
            phone = $4,
            status = $5,
+           email = CASE
+             WHEN $7::boolean THEN $6::varchar
+             ELSE email
+           END,
            updated_at = NOW()
-       WHERE id = $6
+       WHERE id = $8
        RETURNING ${patientColumns}`,
       [
         name.trim(),
@@ -199,6 +212,8 @@ router.put("/:id", async (req, res) => {
         gender.trim(),
         phone.trim(),
         status,
+        email?.trim() || null,
+        email !== undefined,
         id,
       ]
     );

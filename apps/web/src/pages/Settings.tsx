@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 
-import { useState } from "react";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -10,228 +11,371 @@ import {
   Row,
   Select,
   Space,
+  Spin,
   Switch,
   Typography,
   message,
 } from "antd";
+
 import {
   BellOutlined,
   MedicineBoxOutlined,
   SaveOutlined,
   SettingOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons";
+
+import { useTheme } from "../context/useTheme";
+
+import {
+  settingsApi,
+  type HospitalSettings,
+} from "../services/settingsApi";
 
 const { Title, Text } = Typography;
 
-type HospitalSettings = {
-  hospitalName: string;
-  email: string;
-  phone: string;
-  address: string;
-  timezone: string;
-};
-
-const defaultHospitalSettings: HospitalSettings = {
-  hospitalName: "MediCore Hospital",
-  email: "admin@medicore.example",
-  phone: "07123456789",
-  address: "London, United Kingdom",
-  timezone: "Europe/London",
-};
-
 export default function Settings() {
   const [form] = Form.useForm<HospitalSettings>();
-  const [messageApi, contextHolder] = message.useMessage();
+
+  const [messageApi, contextHolder] =
+    message.useMessage();
+
+  const { darkMode, setDarkMode } = useTheme();
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const [emailNotifications, setEmailNotifications] =
-    useState(true);
+    useState(false);
 
   const [appointmentReminders, setAppointmentReminders] =
-    useState(true);
+    useState(false);
 
-  const [darkMode, setDarkMode] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const handleSave = async () => {
-    try {
-      const values = await form.validateFields();
+  useEffect(() => {
+    let active = true;
 
-      // Temporary frontend-only settings.
-      console.log("Hospital settings:", values);
+    async function loadSettings() {
+      setLoading(true);
+      setError("");
 
-      messageApi.success("Settings saved for this session");
-    } catch {
-      // Ant Design displays validation errors.
+      try {
+        const settings = await settingsApi.get();
+
+        if (!active) return;
+
+        form.setFieldsValue(settings);
+
+        setEmailNotifications(
+          settings.emailNotifications
+        );
+
+        setAppointmentReminders(
+          settings.appointmentReminders
+        );
+      } catch (error) {
+        if (!active) return;
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load settings"
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }
-  };
+
+    void loadSettings();
+
+    return () => {
+      active = false;
+    };
+  }, [form, reloadKey]);
+
+  async function handleSave() {
+    let values: HospitalSettings;
+
+    try {
+      values = await form.validateFields();
+    } catch {
+      messageApi.warning(
+        "Please check the hospital information"
+      );
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const updated = await settingsApi.update({
+        ...values,
+        emailNotifications,
+        appointmentReminders,
+      });
+
+      form.setFieldsValue(updated);
+
+      setEmailNotifications(
+        updated.emailNotifications
+      );
+
+      setAppointmentReminders(
+        updated.appointmentReminders
+      );
+
+      messageApi.success(
+        "Settings saved successfully"
+      );
+    } catch (error) {
+      messageApi.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to save settings"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
       {contextHolder}
 
-      <div>
-        <Title level={3} className="mb-1!">
-          Settings
-        </Title>
-        <Text type="secondary">
-          Manage hospital information and application preferences.
-        </Text>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <Title level={3} className="mb-1!">
+            Settings
+          </Title>
+
+          <Text type="secondary">
+            Manage hospital information and application
+            preferences.
+          </Text>
+        </div>
+
+        <Button
+          icon={<ReloadOutlined />}
+          disabled={loading || saving}
+          onClick={() =>
+            setReloadKey((previous) => previous + 1)
+          }
+        >
+          Refresh
+        </Button>
       </div>
 
-      <Card
-        title={
-          <Space>
-            <MedicineBoxOutlined />
-            Hospital Information
-          </Space>
-        }
-      >
-        <Form<HospitalSettings>
-          form={form}
-          layout="vertical"
-          initialValues={defaultHospitalSettings}
-        >
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item
-                label="Hospital Name"
-                name="hospitalName"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "Enter hospital name",
-                  },
-                ]}
-              >
-                <Input placeholder="Hospital name" />
-              </Form.Item>
-            </Col>
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          title="Unable to load settings"
+          description={error}
+        />
+      )}
 
-            <Col xs={24} md={12}>
-              <Form.Item
-                label="Email Address"
-                name="email"
-                rules={[
-                  { required: true, message: "Enter email" },
-                  { type: "email", message: "Enter a valid email" },
-                ]}
-              >
-                <Input placeholder="Hospital email" />
-              </Form.Item>
-            </Col>
-
-            <Col xs={24} md={12}>
-              <Form.Item
-                label="Phone Number"
-                name="phone"
-                rules={[
-                  { required: true, message: "Enter phone number" },
-                  {
-                    pattern: /^\+?[0-9 ]{10,16}$/,
-                    message: "Enter a valid phone number",
-                  },
-                ]}
-              >
-                <Input placeholder="Contact number" />
-              </Form.Item>
-            </Col>
-
-            <Col xs={24} md={12}>
-              <Form.Item
-                label="Timezone"
-                name="timezone"
-                rules={[
-                  { required: true, message: "Select timezone" },
-                ]}
-              >
-                <Select
-                  options={[
-                    {
-                      value: "Europe/London",
-                      label: "Europe/London",
-                    },
-                    {
-                      value: "Asia/Kolkata",
-                      label: "Asia/Kolkata",
-                    },
-                    {
-                      value: "UTC",
-                      label: "UTC",
-                    },
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-
-            <Col span={24}>
-              <Form.Item
-                label="Hospital Address"
-                name="address"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "Enter hospital address",
-                  },
-                ]}
-              >
-                <Input.TextArea rows={3} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={handleSave}
+      <Spin spinning={loading}>
+        <div className="space-y-6">
+          <Card
+            title={
+              <Space>
+                <MedicineBoxOutlined />
+                Hospital Information
+              </Space>
+            }
           >
-            Save Hospital Information
-          </Button>
-        </Form>
-      </Card>
+            <Form<HospitalSettings>
+              form={form}
+              layout="vertical"
+              disabled={loading || saving || !!error}
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Hospital Name"
+                    name="hospitalName"
+                    rules={[
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: "Enter hospital name",
+                      },
+                      {
+                        max: 150,
+                        message: "Maximum 150 characters",
+                      },
+                    ]}
+                  >
+                    <Input placeholder="Hospital name" />
+                  </Form.Item>
+                </Col>
 
-      <Card
-        title={
-          <Space>
-            <BellOutlined />
-            Notification Preferences
-          </Space>
-        }
-      >
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <Text strong>Email Notifications</Text>
-            <div>
-              <Text type="secondary">
-                Receive hospital system notifications.
-              </Text>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Email Address"
+                    name="email"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Enter email",
+                      },
+                      {
+                        type: "email",
+                        message: "Enter a valid email",
+                      },
+                      { max: 255 },
+                    ]}
+                  >
+                    <Input placeholder="Hospital email" />
+                  </Form.Item>
+                </Col>
+
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Phone Number"
+                    name="phone"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Enter phone number",
+                      },
+                      {
+                        pattern: /^\+?[0-9 ]{10,16}$/,
+                        message: "Enter a valid phone number",
+                      },
+                    ]}
+                  >
+                    <Input placeholder="Contact number" />
+                  </Form.Item>
+                </Col>
+
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Timezone"
+                    name="timezone"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Select timezone",
+                      },
+                    ]}
+                  >
+                    <Select
+                      options={[
+                        {
+                          value: "Europe/London",
+                          label: "Europe/London",
+                        },
+                        {
+                          value: "Asia/Kolkata",
+                          label: "Asia/Kolkata",
+                        },
+                        {
+                          value: "UTC",
+                          label: "UTC",
+                        },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+
+                <Col span={24}>
+                  <Form.Item
+                    label="Hospital Address"
+                    name="address"
+                    rules={[
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: "Enter hospital address",
+                      },
+                      {
+                        max: 2000,
+                        message: "Maximum 2000 characters",
+                      },
+                    ]}
+                  >
+                    <Input.TextArea rows={3} />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </Form>
+          </Card>
+
+          <Card
+            title={
+              <Space>
+                <BellOutlined />
+                Notification Preferences
+              </Space>
+            }
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Text strong>Email Notifications</Text>
+
+                <div>
+                  <Text type="secondary">
+                    Enable email notification preferences.
+                  </Text>
+                </div>
+              </div>
+
+              <Switch
+                aria-label="Email notifications"
+                checked={emailNotifications}
+                onChange={setEmailNotifications}
+                disabled={loading || saving || !!error}
+              />
             </div>
-          </div>
 
-          <Switch
-            checked={emailNotifications}
-            onChange={setEmailNotifications}
-          />
-        </div>
+            <Divider />
 
-        <Divider />
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Text strong>
+                  Appointment Reminders
+                </Text>
 
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <Text strong>Appointment Reminders</Text>
-            <div>
-              <Text type="secondary">
-                Enable appointment reminder preferences.
-              </Text>
+                <div>
+                  <Text type="secondary">
+                    Enable appointment reminder preferences.
+                  </Text>
+                </div>
+              </div>
+
+              <Switch
+                aria-label="Appointment reminders"
+                checked={appointmentReminders}
+                onChange={setAppointmentReminders}
+                disabled={loading || saving || !!error}
+              />
             </div>
-          </div>
 
-          <Switch
-            checked={appointmentReminders}
-            onChange={setAppointmentReminders}
-          />
+            <Alert
+              className="mt-4"
+              type="info"
+              showIcon
+title="Email notifications and reminders depend on the server configuration. This demonstration uses test email delivery."            />
+          </Card>
+
+          <div className="flex justify-end">
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={saving}
+              disabled={loading || !!error}
+              onClick={() => void handleSave()}
+            >
+              Save Settings
+            </Button>
+          </div>
         </div>
-      </Card>
+      </Spin>
 
       <Card
         title={
@@ -243,22 +387,22 @@ export default function Settings() {
       >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <Text strong>Dark Mode Preference</Text>
+            <Text strong>Dark Mode</Text>
+
             <div>
               <Text type="secondary">
-                Store your preferred appearance for this session.
+                Switch between light and dark themes.
+                Your preference is saved automatically.
               </Text>
             </div>
           </div>
 
           <Switch
+            aria-label="Dark mode"
             checked={darkMode}
-            onChange={(checked) => {
-              setDarkMode(checked);
-              messageApi.info(
-                "Preference updated. Theme switching will be added later."
-              );
-            }}
+            checkedChildren="Dark"
+            unCheckedChildren="Light"
+            onChange={setDarkMode}
           />
         </div>
       </Card>

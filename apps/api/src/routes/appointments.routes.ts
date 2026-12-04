@@ -1,6 +1,9 @@
-
 import { Router } from "express";
 import { pool } from "../db/pool.js";
+
+import {
+  notifyAppointment,
+} from "../services/appointmentNotification.service.js";
 
 const router = Router();
 
@@ -177,10 +180,14 @@ router.post("/", async (req, res) => {
   try {
     if (
       status === "Scheduled" &&
-      (await hasDoctorConflict(doctorId, appointmentDate))
+      (await hasDoctorConflict(
+        doctorId,
+        appointmentDate
+      ))
     ) {
       res.status(409).json({
-        message: "Doctor already has an appointment at this time",
+        message:
+          "Doctor already has an appointment at this time",
       });
       return;
     }
@@ -200,7 +207,17 @@ router.post("/", async (req, res) => {
       [result.rows[0].id]
     );
 
-    res.status(201).json(created.rows[0]);
+    const appointment = created.rows[0];
+
+    res.status(201).json(appointment);
+
+    // Send booking confirmation
+    if (appointment.status === "Scheduled") {
+      void notifyAppointment(
+        appointment,
+        "booked"
+      );
+    }
   } catch (error) {
     handleDatabaseError(error, res);
   }
@@ -233,7 +250,9 @@ router.put("/:id", async (req, res) => {
 
   try {
     const existing = await pool.query(
-      "SELECT id FROM appointments WHERE id = $1",
+      `SELECT ${appointmentColumns}
+       ${appointmentJoins}
+       WHERE a.id = $1`,
       [id]
     );
 
@@ -244,26 +263,58 @@ router.put("/:id", async (req, res) => {
       return;
     }
 
+    const previousAppointment = existing.rows[0];
+
     if (
       status === "Scheduled" &&
-      (await hasDoctorConflict(doctorId, appointmentDate, id))
+      (await hasDoctorConflict(
+        doctorId,
+        appointmentDate,
+        id
+      ))
     ) {
       res.status(409).json({
-        message: "Doctor already has an appointment at this time",
+        message:
+          "Doctor already has an appointment at this time",
       });
       return;
     }
 
-    await pool.query(
+    const updateResult = await pool.query(
       `UPDATE appointments
-       SET patient_id = $1,
-           doctor_id = $2,
-           appointment_date = $3,
-           status = $4,
-           updated_at = NOW()
-       WHERE id = $5`,
-      [patientId, doctorId, appointmentDate, status, id]
+ SET reminder_sent_at = CASE
+       WHEN patient_id IS DISTINCT FROM $1::uuid
+         OR doctor_id IS DISTINCT FROM $2::uuid
+         OR appointment_date IS DISTINCT FROM $3::timestamptz
+         OR (
+           status <> 'Scheduled'
+           AND $4 = 'Scheduled'
+         )
+       THEN NULL
+       ELSE reminder_sent_at
+     END,
+     patient_id = $1,
+     doctor_id = $2,
+     appointment_date = $3,
+     status = $4,
+     updated_at = NOW()
+ WHERE id = $5
+ RETURNING id`,
+      [
+        patientId,
+        doctorId,
+        appointmentDate,
+        status,
+        id,
+      ]
     );
+
+    if (updateResult.rows.length === 0) {
+      res.status(404).json({
+        message: "Appointment not found",
+      });
+      return;
+    }
 
     const updated = await pool.query(
       `SELECT ${appointmentColumns}
@@ -272,7 +323,71 @@ router.put("/:id", async (req, res) => {
       [id]
     );
 
-    res.json(updated.rows[0]);
+    const appointment = updated.rows[0];
+
+    res.json(appointment);
+
+    const statusChanged =
+      previousAppointment.status !==
+      appointment.status;
+
+    const patientChanged =
+      previousAppointment.patientId !==
+      appointment.patientId;
+
+    const doctorChanged =
+      previousAppointment.doctorId !==
+      appointment.doctorId;
+
+    const dateChanged =
+      new Date(
+        previousAppointment.appointmentDate
+      ).getTime() !==
+      new Date(
+        appointment.appointmentDate
+      ).getTime();
+
+    // Send cancellation email
+    if (
+      previousAppointment.status === "Scheduled" &&
+      appointment.status === "Cancelled"
+    ) {
+      void notifyAppointment(
+        previousAppointment,
+        "cancelled"
+      );
+    }
+
+    // Send updated appointment email
+    else if (
+      appointment.status === "Scheduled" &&
+      (
+        statusChanged ||
+        patientChanged ||
+        doctorChanged ||
+        dateChanged
+      )
+    ) {
+      if (
+        patientChanged &&
+        previousAppointment.status === "Scheduled"
+      ) {
+        void notifyAppointment(
+          previousAppointment,
+          "cancelled"
+        );
+
+        void notifyAppointment(
+          appointment,
+          "booked"
+        );
+      } else {
+        void notifyAppointment(
+          appointment,
+          "updated"
+        );
+      }
+    }
   } catch (error) {
     handleDatabaseError(error, res);
   }

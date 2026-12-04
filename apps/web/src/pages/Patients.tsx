@@ -1,5 +1,5 @@
-
 import { useEffect, useMemo, useState } from "react";
+
 import {
   Alert,
   Button,
@@ -16,7 +16,9 @@ import {
   Typography,
   message,
 } from "antd";
+
 import type { TableColumnsType } from "antd";
+
 import {
   DeleteOutlined,
   EditOutlined,
@@ -42,20 +44,29 @@ function getErrorMessage(error: unknown): string {
 
 export default function Patients() {
   const [form] = Form.useForm<PatientInput>();
-  const [messageApi, contextHolder] = message.useMessage();
+
+  const [messageApi, contextHolder] =
+    message.useMessage();
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] =
+    useState<string | null>(null);
+
+  const [error, setError] =
+    useState<string | null>(null);
+
   const [search, setSearch] = useState("");
+
   const [statusFilter, setStatusFilter] =
     useState<PatientStatus | undefined>();
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Patient | null>(null);
+
+  const [editing, setEditing] =
+    useState<Patient | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +102,7 @@ export default function Patients() {
 
     try {
       const data = await patientsApi.getAll();
+
       setPatients(data);
     } catch (error) {
       setError(getErrorMessage(error));
@@ -107,10 +119,14 @@ export default function Patients() {
         patient.name,
         patient.gender,
         patient.phone,
-      ].some((value) => value.toLowerCase().includes(query));
+        patient.email ?? "",
+      ].some((value) =>
+        value.toLowerCase().includes(query)
+      );
 
       const matchesStatus =
-        !statusFilter || patient.status === statusFilter;
+        !statusFilter ||
+        patient.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -118,8 +134,13 @@ export default function Patients() {
 
   const openAddModal = () => {
     setEditing(null);
+
     form.resetFields();
-    form.setFieldsValue({ status: "Active" });
+
+    form.setFieldsValue({
+      status: "Active",
+    });
+
     setModalOpen(true);
   };
 
@@ -131,6 +152,7 @@ export default function Patients() {
       age: patient.age,
       gender: patient.gender,
       phone: patient.phone,
+      email: patient.email ?? "",
       status: patient.status,
     });
 
@@ -150,6 +172,9 @@ export default function Patients() {
 
     try {
       values = await form.validateFields();
+
+      values.email =
+        values.email?.trim() || null;
     } catch {
       return;
     }
@@ -165,17 +190,27 @@ export default function Patients() {
 
         setPatients((previous) =>
           previous.map((patient) =>
-            patient.id === updated.id ? updated : patient
+            patient.id === updated.id
+              ? updated
+              : patient
           )
         );
 
-        messageApi.success("Patient updated successfully");
+        messageApi.success(
+          "Patient updated successfully"
+        );
       } else {
-        const created = await patientsApi.create(values);
+        const created =
+          await patientsApi.create(values);
 
-        setPatients((previous) => [created, ...previous]);
+        setPatients((previous) => [
+          created,
+          ...previous,
+        ]);
 
-        messageApi.success("Patient added successfully");
+        messageApi.success(
+          "Patient added successfully"
+        );
       }
 
       setModalOpen(false);
@@ -195,10 +230,14 @@ export default function Patients() {
       await patientsApi.delete(id);
 
       setPatients((previous) =>
-        previous.filter((patient) => patient.id !== id)
+        previous.filter(
+          (patient) => patient.id !== id
+        )
       );
 
-      messageApi.success("Patient deleted successfully");
+      messageApi.success(
+        "Patient deleted successfully"
+      );
     } catch (error) {
       messageApi.error(getErrorMessage(error));
     } finally {
@@ -211,7 +250,8 @@ export default function Patients() {
       title: "Patient Name",
       dataIndex: "name",
       key: "name",
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: (a, b) =>
+        a.name.localeCompare(b.name),
     },
     {
       title: "Age",
@@ -230,11 +270,22 @@ export default function Patients() {
       key: "phone",
     },
     {
+      title: "Email",
+      dataIndex: "email",
+      key: "email",
+      render: (email: string | null) =>
+        email || "—",
+    },
+    {
       title: "Status",
       dataIndex: "status",
       key: "status",
       render: (status: PatientStatus) => (
-        <Tag color={status === "Active" ? "green" : "red"}>
+        <Tag
+          color={
+            status === "Active" ? "green" : "red"
+          }
+        >
           {status}
         </Tag>
       ),
@@ -257,7 +308,9 @@ export default function Patients() {
             description="This action cannot be undone."
             okText="Delete"
             okButtonProps={{ danger: true }}
-            onConfirm={() => void handleDelete(patient.id)}
+            onConfirm={() =>
+              void handleDelete(patient.id)
+            }
           >
             <Button
               type="text"
@@ -280,6 +333,7 @@ export default function Patients() {
         <Title level={3} className="mb-1!">
           Patient Management
         </Title>
+
         <Text type="secondary">
           Register and manage hospital patients.
         </Text>
@@ -306,8 +360,14 @@ export default function Patients() {
               onChange={setStatusFilter}
               style={{ width: 160 }}
               options={[
-                { value: "Active", label: "Active" },
-                { value: "Inactive", label: "Inactive" },
+                {
+                  value: "Active",
+                  label: "Active",
+                },
+                {
+                  value: "Inactive",
+                  label: "Inactive",
+                },
               ]}
             />
           </Space>
@@ -355,16 +415,20 @@ export default function Patients() {
           dataSource={filteredPatients}
           loading={loading}
           pagination={{ pageSize: 5 }}
-          scroll={{ x: 700 }}
+          scroll={{ x: 950 }}
         />
       </Card>
 
       <Modal
-        title={editing ? "Edit Patient" : "Add Patient"}
+        title={
+          editing ? "Edit Patient" : "Add Patient"
+        }
         open={modalOpen}
         onOk={() => void handleSave()}
         onCancel={closeModal}
-        okText={editing ? "Save Changes" : "Add Patient"}
+        okText={
+          editing ? "Save Changes" : "Add Patient"
+        }
         okButtonProps={{ loading: saving }}
         cancelButtonProps={{ disabled: saving }}
         closable={!saving}
@@ -394,12 +458,16 @@ export default function Patients() {
             label="Age"
             name="age"
             rules={[
-              { required: true, message: "Enter patient age" },
+              {
+                required: true,
+                message: "Enter patient age",
+              },
               {
                 type: "number",
                 min: 0,
                 max: 130,
-                message: "Age must be between 0 and 130",
+                message:
+                  "Age must be between 0 and 130",
               },
             ]}
           >
@@ -415,15 +483,27 @@ export default function Patients() {
             label="Gender"
             name="gender"
             rules={[
-              { required: true, message: "Select gender" },
+              {
+                required: true,
+                message: "Select gender",
+              },
             ]}
           >
             <Select
               placeholder="Select gender"
               options={[
-                { value: "Female", label: "Female" },
-                { value: "Male", label: "Male" },
-                { value: "Other", label: "Other" },
+                {
+                  value: "Female",
+                  label: "Female",
+                },
+                {
+                  value: "Male",
+                  label: "Male",
+                },
+                {
+                  value: "Other",
+                  label: "Other",
+                },
                 {
                   value: "Prefer not to say",
                   label: "Prefer not to say",
@@ -436,23 +516,56 @@ export default function Patients() {
             label="Phone"
             name="phone"
             rules={[
-              { required: true, message: "Enter phone number" },
+              {
+                required: true,
+                message: "Enter phone number",
+              },
             ]}
           >
             <Input maxLength={30} />
           </Form.Item>
 
           <Form.Item
+            label="Email (optional)"
+            name="email"
+            rules={[
+              {
+                type: "email",
+                message: "Enter a valid email address",
+              },
+              {
+                max: 255,
+                message: "Maximum 255 characters",
+              },
+            ]}
+          >
+            <Input
+              type="email"
+              maxLength={255}
+              placeholder="patient@example.com"
+            />
+          </Form.Item>
+
+          <Form.Item
             label="Status"
             name="status"
             rules={[
-              { required: true, message: "Select status" },
+              {
+                required: true,
+                message: "Select status",
+              },
             ]}
           >
             <Select
               options={[
-                { value: "Active", label: "Active" },
-                { value: "Inactive", label: "Inactive" },
+                {
+                  value: "Active",
+                  label: "Active",
+                },
+                {
+                  value: "Inactive",
+                  label: "Inactive",
+                },
               ]}
             />
           </Form.Item>

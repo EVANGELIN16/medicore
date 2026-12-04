@@ -9,6 +9,7 @@ import patientsRoutes from "./routes/patients.routes.js";
 import appointmentsRoutes from "./routes/appointments.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import authRoutes from "./routes/auth.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 
 import { createSessionMiddleware } from "./middleware/session.js";
 
@@ -116,6 +117,12 @@ app.use(
   requireAuth,
   requireRole("Admin"),
   dashboardRoutes
+);
+app.use(
+  "/api/settings",
+  requireAuth,
+  requireRole("Admin"),
+  settingsRoutes
 );
 
 export default app;
