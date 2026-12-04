@@ -18,8 +18,8 @@ spec:
     spec:
       containers:
         - name: api
-          image: medicore-api:1.0
-          imagePullPolicy: IfNotPresent
+          image: localhost:5002/medicore-api:1.0
+          imagePullPolicy: Always
 
           ports:
             - containerPort: 5000

@@ -18,9 +18,8 @@ spec:
     spec:
       containers:
         - name: web
-          image: medicore-web:1.0
-          imagePullPolicy: IfNotPresent
-
+          image: localhost:5002/medicore-web:1.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
 

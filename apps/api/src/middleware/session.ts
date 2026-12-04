@@ -1,7 +1,7 @@
-
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
-import {pool} from "../db/pool.js"
+import { pool } from "../db/pool.js";
+
 export type UserRole = "Admin" | "Doctor" | "Receptionist";
 
 declare module "express-session" {
@@ -19,9 +19,10 @@ const PgSession = connectPgSimple(session);
 
 export function createSessionMiddleware() {
   const sessionSecret = process.env.SESSION_SECRET;
+  const isProduction = process.env.NODE_ENV === "production";
 
   if (!sessionSecret) {
-    throw new Error("SESSION_SECRET is missing in .env");
+    throw new Error("SESSION_SECRET is missing");
   }
 
   return session({
@@ -41,7 +42,7 @@ export function createSessionMiddleware() {
 
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isProduction,
       sameSite: "lax",
       maxAge: 1000 * 60 * 60 * 24,
     },
